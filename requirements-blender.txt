@@ -1,0 +1,3 @@
+# Optional: generate new images with Blender (tested on macOS, Apple silicon).
+# Blender itself is then set up from the app: New run > Set up Blender.
+blenderproc==2.8.0

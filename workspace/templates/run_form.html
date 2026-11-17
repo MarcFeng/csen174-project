@@ -1,0 +1,76 @@
+{% extends "base.html" %}
+{% block title %}New run · Synthetic Data Workspace{% endblock %}
+{% macro error(key) %}<p class="field-error" data-error-for="{{ key }}">{{ errors.get(key, "") }}</p>{% endmacro %}
+{% macro status_box(id, title, status, button, hint) %}
+  <div class="field setup-box" id="{{ id }}-status" data-state="{{ status.state }}" {% if status.state == "ready" %}hidden{% endif %}>
+    <span class="label">{{ title }}</span>
+    <p class="small setup-message" id="{{ id }}-message">{{ status.message }}</p>
+    <button class="button" type="button" id="{{ id }}-setup" {% if status.state not in ("missing", "failed") %}hidden{% endif %}>{{ button }}</button>
+    <p class="hint" id="{{ id }}-setup-hint" {% if status.state not in ("missing", "failed") %}hidden{% endif %}>{{ hint }}</p>
+    {{ error(id) }}
+  </div>
+{% endmacro %}
+{% block content %}
+<div class="page-head">
+  <h1>New run</h1>
+</div>
+
+{% if errors.form %}<div class="notice error">{{ errors.form }}</div>{% endif %}
+{{ status_box("blender", "Blender", blender, "Set up Blender", "One time: about 400 MB to download and 1.4 GB on disk, a few minutes.") }}
+{{ status_box("diffusion", "Diffusion model", diffusion, "Set up diffusion", "One time: about " ~ download_gb ~ " GB to download.") }}
+
+<form action="/runs" method="post" id="run-form" class="run-form card" novalidate>
+  <div class="field name-field">
+    <label for="name">Name <span class="muted">(optional)</span></label>
+    <input id="name" name="name" maxlength="{{ max_name }}" value="{{ values.name or '' }}" placeholder="Left blank: the date and time, e.g. “Run 2026-11-16 21:40”">
+    {{ error("name") }}
+  </div>
+  <div class="grid three">
+    <div class="field">
+      <label for="samples">Images</label>
+      <input id="samples" name="samples" type="number" min="1" max="1000" value="{{ values.samples }}">
+      {{ error("samples") }}
+    </div>
+    <div class="field">
+      <span class="label">Objects per image</span>
+      <div class="range-pair">
+        <input id="min_objects" name="min_objects" type="number" min="1" max="{{ max_objects }}" value="{{ values.objects.min }}" aria-label="Fewest objects">
+        <span>to</span>
+        <input id="max_objects" name="max_objects" type="number" min="1" max="{{ max_objects }}" value="{{ values.objects.max }}" aria-label="Most objects">
+      </div>
+      {{ error("min_objects") }}{{ error("max_objects") }}
+    </div>
+    <div class="field">
+      <span class="label">Image size (px)</span>
+      <div class="range-pair">
+        <input id="image_width" name="image_width" type="number" min="64" max="2048" value="{{ values.image.width }}" aria-label="Width">
+        <span>×</span>
+        <input id="image_height" name="image_height" type="number" min="64" max="2048" value="{{ values.image.height }}" aria-label="Height">
+      </div>
+      {{ error("image_width") }}{{ error("image_height") }}
+    </div>
+  </div>
+  <p class="hint">Each image gets a random mix of {{ classes | join(", ") }} in random colours. Generated textures and the realism pass are drawn at random too.</p>
+
+  <h2 class="edge-head">Edge cases</h2>
+  <p class="hint">Each slider sets an axis's <strong>average</strong> strength. Every image draws its own strength up to 25 points either side of it
+    (never past Typical or Extreme), so a run still mixes milder and harsher images. 75% gives anything from halfway to Extreme.</p>
+  <div class="edge-cases">
+    {% for key, axis in axes.items() %}
+      {% set value = (values.edge_cases or {}).get(key, 75) %}
+      <div class="edge-case">
+        <div class="edge-label"><label for="edge_{{ key }}">{{ axis.label }}</label><output id="edge_{{ key }}-value" for="edge_{{ key }}">{{ value }}%</output></div>
+        <input type="range" id="edge_{{ key }}" name="edge_{{ key }}" min="0" max="100" step="5" value="{{ value }}" aria-describedby="edge_{{ key }}-hint">
+        <div class="edge-ends small muted"><span>Typical</span><span>Extreme</span></div>
+        <p class="hint" id="edge_{{ key }}-hint">{{ axis.hint }}</p>
+        {{ error("edge_" ~ key) }}
+      </div>
+    {% endfor %}
+  </div>
+  <div class="form-actions">
+    <span class="muted small" id="estimate"></span>
+    <button class="button primary big" type="submit" id="generate">Generate</button>
+  </div>
+</form>
+{% endblock %}
+{% block scripts %}<script src="/static/form.js?v={{ static_version }}"></script>{% endblock %}

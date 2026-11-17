@@ -1,0 +1,70 @@
+{% extends "base.html" %}
+{% from "_macros.html" import run_summary %}
+{% block content %}
+<div class="page-head">
+  <h1>Runs</h1>
+  <a class="button primary" href="/runs/new">New run</a>
+</div>
+
+{% if not rows %}
+  <div class="empty card">
+    <h2>No runs yet</h2>
+    <p>Pick how many images, how many objects per image and the image size. Everything else (object types and colours,
+       edge cases, textures, the realism pass) is drawn at random. Then accept or reject each image and export the accepted ones.</p>
+    <a class="button primary" href="/runs/new">Create your first run</a>
+  </div>
+{% else %}
+  <div class="table-wrap card">
+    <table class="runs">
+      <thead><tr><th>Run</th><th>Status</th><th class="num">Decided</th><th class="num">Accepted</th><th></th></tr></thead>
+      <tbody>
+      {% for row in rows %}
+        {% set run = row.run %}
+        <tr>
+          <td><a href="/runs/{{ run.run_id }}"><strong>{{ run.config.name }}</strong></a><div class="muted small">{{ run_summary(run.config) }}</div></td>
+          <td>
+            {% if run.status == "generating" %}<span class="status generating">Generating {{ run.progress }}/{{ run.config.samples }}</span>
+            {% elif run.status == "review" %}<span class="status review">To review</span>
+            {% elif run.status == "finalized" %}<span class="status finalized">Finalized</span>
+            {% else %}<span class="status {{ run.status }}" title="{{ run.message }}">{{ run.status | capitalize }}</span>{% endif %}
+          </td>
+          <td class="num">{% if row.total %}{{ row.decided }} / {{ row.total }}{% else %}—{% endif %}</td>
+          <td class="num">{% if row.decided %}{{ row.accepted }}{% else %}—{% endif %}</td>
+          <td class="actions"><div class="row-actions">
+            {% if run.status == "finalized" %}<a href="/runs/{{ run.run_id }}/export">Export</a>{% endif %}
+            {% if run.status in ("review", "finalized") %}
+              <form action="/runs/{{ run.run_id }}/duplicate" method="post" class="inline">
+                <button class="link-button" type="submit" title="A copy of its images, boxes, labels and decisions, to edit separately">Duplicate</button>
+              </form>
+            {% endif %}
+            <a href="/runs/new?settings={{ run.run_id }}" title="A new run with the same settings, to change and generate">Reuse settings</a>
+            <form action="/runs/{{ run.run_id }}/rename" method="post" class="inline rename-form" data-name="{{ run.config.name }}">
+              <input type="hidden" name="name"><button class="link-button" type="submit">Rename</button>
+            </form>
+            {% if run.status != "generating" %}
+              <form action="/runs/{{ run.run_id }}/delete" method="post" class="inline delete-form" data-name="{{ run.config.name }}">
+                <button class="link-button danger" type="submit">Delete</button>
+              </form>
+            {% endif %}
+          </div></td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+{% endif %}
+{% endblock %}
+{% block scripts %}
+<script>
+  document.querySelectorAll(".rename-form").forEach((form) => form.addEventListener("submit", (event) => {
+    const name = prompt("Name this run:", form.dataset.name);
+    if (name === null || !name.trim()) return event.preventDefault();
+    form.elements.name.value = name.trim();
+  }));
+  document.querySelectorAll(".delete-form").forEach((form) => form.addEventListener("submit", (event) => {
+    if (!confirm(`Delete "${form.dataset.name}" and all its images? This can't be undone.`)) event.preventDefault();
+  }));
+  // Keep the list current while a run is generating.
+  if (document.querySelector(".status.generating")) setTimeout(() => location.reload(), 2000);
+</script>
+{% endblock %}

@@ -1,0 +1,32 @@
+{# An image with its final boxes drawn on top, scaled together. Boxes you drew (after the generated ones) are dashed. #}
+{% macro figure(run_id, s, boxes, labels=False, id="") %}
+<div class="figure" {% if id %}id="{{ id }}"{% endif %}>
+  <img src="/runs/{{ run_id }}/images/{{ s.sample_id }}.png" alt="{{ s.sample_id }}" loading="lazy" width="{{ s.width }}" height="{{ s.height }}" draggable="false">
+  <svg viewBox="0 0 {{ s.width }} {{ s.height }}" preserveAspectRatio="none" aria-hidden="true">
+    {% for box in boxes %}{{ box_shape(box, labels, loop.index0 >= s.boxes | length) }}{% endfor %}
+  </svg>
+  {% if s.drift %}<span class="drift-tag" title="The realism pass may have moved an object away from its box: check the boxes still fit.">may have moved</span>{% endif %}
+</div>
+{% endmacro %}
+
+{% macro box_shape(box, labels, added) %}
+  {% set c = colour_for(box.class_name) %}
+  {# A white outline under each box keeps it visible on objects of the same colour. #}
+  {% for stroke, width in [("#ffffff", 5 if labels else 4), (c, 2.5 if labels else 2)] %}
+  <rect x="{{ box.bbox[0] }}" y="{{ box.bbox[1] }}" width="{{ box.bbox[2] - box.bbox[0] }}" height="{{ box.bbox[3] - box.bbox[1] }}"
+        fill="none" stroke="{{ stroke }}" stroke-width="{{ width }}" vector-effect="non-scaling-stroke" {% if added %}stroke-dasharray="6 4"{% endif %}></rect>
+  {% endfor %}
+  {% if labels %}<text x="{{ box.bbox[0] + 4 }}" y="{{ [box.bbox[1] - 6, 16] | max }}" fill="{{ c }}" class="box-label">{{ box.class_name }}</text>{% endif %}
+{% endmacro %}
+
+{% macro state(decision) %}
+  {% if decision.accepted is none %}<span class="badge open">not decided</span>
+  {% elif decision.accepted %}<span class="badge accepted">✓ accepted</span>
+  {% else %}<span class="badge rejected">✕ rejected</span>{% endif %}
+{% endmacro %}
+
+{% macro run_summary(config) -%}
+  {{ config.samples }} images · {{ config.min_objects }}–{{ config.max_objects }} objects each · {{ config.image_width }}×{{ config.image_height }} px ·
+  {% set levels = config.edge_cases.values() | unique | list %}edge cases {% if levels | length == 1 %}{{ levels[0] }}%{% else %}{{ config.edge_cases.values() | min }}–{{ config.edge_cases.values() | max }}%{% endif %} toward Extreme ·
+  seed {{ config.seed }}
+{%- endmacro %}

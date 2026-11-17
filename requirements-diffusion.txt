@@ -1,0 +1,8 @@
+# Optional: generated textures and the diffusion realism pass (tested on macOS 14, Apple silicon). The models are
+# then downloaded from the app: New run > Set up diffusion (about 2.8 GB). New runs need this as well as Blender.
+torch==2.10.0          # 2.15 crashes on macOS 14 (an MPS function it needs is missing)
+diffusers==0.42.1
+transformers==5.22.1
+accelerate==1.15.0
+peft==0.21.2
+huggingface_hub==2.4.0

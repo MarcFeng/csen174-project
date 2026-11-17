@@ -1,0 +1,78 @@
+{% extends "base.html" %}
+{% from "_macros.html" import figure, state %}
+{% block title %}{{ s.sample_id }} · {{ run.config.name }}{% endblock %}
+{% block content %}
+{% set locked = run.status != "review" %}
+<div class="page-head">
+  <div>
+    <div class="crumbs"><a href="/runs/{{ run.run_id }}/review">← {{ run.config.name }}</a></div>
+    <h1 class="mono">{{ s.sample_id }}</h1>
+    <p class="muted">Image {{ position }} of {{ total }} · <span id="decided">{{ counts.decided }}</span> of {{ total }} decided</p>
+  </div>
+  <div class="head-tools">
+    <a class="button {{ 'disabled' if not prev_id }}" id="prev" {% if prev_id %}href="/runs/{{ run.run_id }}/samples/{{ prev_id }}"{% endif %}>← Previous</a>
+    <a class="button {{ 'disabled' if not next_id }}" id="next" {% if next_id %}href="/runs/{{ run.run_id }}/samples/{{ next_id }}"{% endif %}>Next →</a>
+  </div>
+</div>
+
+<div class="sample-layout" id="sample" data-run="{{ run.run_id }}" data-sample="{{ s.sample_id }}" data-next="{{ next_id or '' }}"
+     data-locked="{{ 1 if locked else 0 }}" data-width="{{ s.width }}" data-height="{{ s.height }}">
+  <section class="card sample-image">
+    {{ figure(run.run_id, s, final, labels=True, id="canvas") }}
+    {% if not locked %}<p class="hint">Missing a box? Type its label under <em>Boxes and labels</em>, then drag across the object.</p>{% endif %}
+  </section>
+
+  <aside class="sample-side">
+    <section class="card">
+      <h2>Your decision <span id="state">{{ state(decision) }}</span></h2>
+      {% if s.drift %}<div class="notice warn small">The realism pass may have moved an object away from its box. Accept only if every box still fits.</div>{% endif %}
+      {% if locked %}
+        <p class="muted small">This run is finalized: decisions, boxes and labels are locked. Unlock it on the <a href="/runs/{{ run.run_id }}/review">review page</a> to edit.</p>
+      {% else %}
+        <div class="decide">
+          <button class="button big accept-button {{ 'selected' if decision.accepted == true }}" type="button" id="accept">Accept <kbd>A</kbd></button>
+          <button class="button big reject-button {{ 'selected' if decision.accepted == false }}" type="button" id="reject">Reject <kbd>R</kbd></button>
+        </div>
+        <p class="hint">Deciding moves to the next image. <kbd>←</kbd> <kbd>→</kbd> move without deciding.</p>
+        <p class="save-state small" id="save-state"></p>
+      {% endif %}
+    </section>
+
+    <section class="card">
+      <h2>Boxes and labels</h2>
+      <p class="hint">Labels are free text: rename any box to whatever the downstream policy should align it with.</p>
+      <ul class="box-list" id="box-list">
+        {% for box in final %}
+          {% set added = loop.index0 >= s.boxes | length %}
+          {% set number = loop.index0 - (s.boxes | length) if added else loop.index0 %}
+          <li>
+            <span class="swatch" style="background: {{ colour_for(box.class_name) }}"></span>
+            {% if locked %}<span>{{ box.class_name }}</span>
+            {% else %}<input class="box-label-input" value="{{ box.class_name }}" list="label-suggestions" maxlength="60"
+                     data-box="{{ 'added' if added else 'generated' }}" data-number="{{ number }}" aria-label="Label of box {{ loop.index }}">{% endif %}
+            <span class="source small muted">{% if added %}yours{% elif decision.labels.get(number) %}was {{ s.boxes[number].class_name }}{% else %}generated{% endif %}</span>
+            {% if added and not locked %}<button class="link-button remove-box" type="button" data-number="{{ number }}">remove</button>{% endif %}
+          </li>
+        {% else %}<li class="muted small">No boxes.</li>{% endfor %}
+      </ul>
+      {% if not locked %}
+      <div class="field new-label">
+        <label for="new-label">Label for a new box</label>
+        <input id="new-label" list="label-suggestions" maxlength="60" placeholder="e.g. mug, or chipped white mug">
+      </div>
+      <datalist id="label-suggestions">{% for label in suggestions %}<option value="{{ label }}">{% endfor %}</datalist>
+      {% endif %}
+    </section>
+
+    <section class="card">
+      <h2>How it was made</h2>
+      <dl class="facts small">
+        <dt>Objects</dt><dd>{{ s.meta.objects | join(", ") }}</dd>
+        <dt>Table</dt><dd>{{ s.meta.table }}</dd>
+        <dt>Realism pass</dt><dd>{% if s.diffused %}strength {{ s.meta.strength }}{% else %}no{% endif %}</dd>
+      </dl>
+    </section>
+  </aside>
+</div>
+{% endblock %}
+{% block scripts %}<script src="/static/review.js?v={{ static_version }}"></script>{% endblock %}

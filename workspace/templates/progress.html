@@ -1,0 +1,70 @@
+{% extends "base.html" %}
+{% from "_macros.html" import run_summary %}
+{% block title %}{{ run.config.name }} · Generating{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>{{ run.config.name }}</h1>
+    <p class="muted">{{ run_summary(run.config) }}</p>
+  </div>
+</div>
+
+<section class="card progress-card" id="progress-card" data-run="{{ run.run_id }}" data-status="{{ run.status }}">
+  <h2 id="progress-title">
+    {% if run.status == "generating" %}Generating…{% elif run.status == "cancelled" %}Cancelled{% else %}Generation failed{% endif %}
+  </h2>
+  <div class="bar" role="progressbar" aria-valuemin="0" aria-valuemax="{{ run.config.samples }}" aria-valuenow="{{ run.progress }}">
+    <div class="bar-fill" id="bar-fill" style="width: {{ (100 * run.progress / run.config.samples) | round(1) }}%"></div>
+  </div>
+  <p><strong id="progress-count">{{ run.progress }} / {{ run.config.samples }}</strong> images
+     <span class="muted progress-message" id="progress-message">{{ run.message }}</span></p>
+  <pre class="log" id="log" aria-live="polite"></pre>
+  <div class="toolbar">
+    {% if run.status == "generating" %}
+      <form action="/runs/{{ run.run_id }}/cancel" method="post" class="inline">
+        <button class="button danger" type="submit">Cancel</button>
+      </form>
+      <span class="muted small">You can leave this page: generation keeps going.</span>
+    {% else %}
+      <a class="button primary" href="/runs/new">New run</a>
+    {% endif %}
+  </div>
+</section>
+{% endblock %}
+{% block scripts %}
+<script>
+  const card = document.getElementById("progress-card");
+  const log = document.getElementById("log");
+  let last = Number(document.getElementById("progress-count").textContent.split("/")[0]);
+
+  function addLog(line) {
+    log.textContent += line + "\n";
+    log.scrollTop = log.scrollHeight;
+  }
+
+  async function poll() {
+    const p = await (await fetch(`/api/runs/${card.dataset.run}/progress`)).json();
+    document.getElementById("bar-fill").style.width = `${(100 * p.progress) / p.total}%`;
+    document.getElementById("progress-count").textContent = `${p.progress} / ${p.total}`;
+    document.getElementById("progress-message").textContent = p.message;
+    if (p.progress > last) {
+      const first = String(last).padStart(4, "0"), latest = String(p.progress - 1).padStart(4, "0");
+      addLog(p.progress - last === 1 ? `rendered sample_${latest}` : `rendered sample_${first} … sample_${latest}`);
+      last = p.progress;
+    }
+    if (p.status === "review") {
+      addLog("done: opening the review");
+      setTimeout(() => (location.href = `/runs/${card.dataset.run}/review`), 400);
+    } else if (p.status === "generating") {
+      setTimeout(poll, 500);
+    } else {
+      location.reload(); // cancelled or failed: show the final state
+    }
+  }
+
+  if (card.dataset.status === "generating") {
+    addLog("started");
+    poll();
+  }
+</script>
+{% endblock %}

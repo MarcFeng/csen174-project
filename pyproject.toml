@@ -1,0 +1,14 @@
+[project]
+name = "synthetic-data-workspace"
+version = "0.1.0"
+description = "Synthetic Data Workspace (CSEN 174 Lab 8 MVP): generate labelled edge-case images, accept or reject them, export boxes and labels"
+requires-python = ">=3.10"
+dependencies = ["fastapi", "uvicorn", "jinja2", "python-multipart", "pillow", "numpy"]  # see requirements*.txt
+
+[project.optional-dependencies]
+test = ["pytest", "httpx"]
+
+[tool.pytest.ini_options]
+pythonpath = [".", "tests"]
+testpaths = ["tests"]
+filterwarnings = ["ignore::DeprecationWarning:fastapi.testclient", "ignore:Using `httpx`"]

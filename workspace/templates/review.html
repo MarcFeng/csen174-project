@@ -1,0 +1,96 @@
+{% extends "base.html" %}
+{% from "_macros.html" import figure, state, run_summary %}
+{% block title %}{{ run.config.name }} · Review{% endblock %}
+{% block content %}
+{% set finalized = run.status == "finalized" %}
+<div class="page-head">
+  <div>
+    <h1>{{ run.config.name }}</h1>
+    <details class="rename">
+      <summary class="small">Rename</summary>
+      <form action="/runs/{{ run.run_id }}/rename" method="post" class="inline">
+        <input name="name" value="{{ run.config.name }}" maxlength="{{ max_name }}" required aria-label="Run name">
+        <input type="hidden" name="back" value="/runs/{{ run.run_id }}/review">
+        <button class="button" type="submit">Save</button>
+      </form>
+    </details>
+    <p class="muted">{{ run_summary(run.config) }}</p>
+  </div>
+  <div class="head-tools">
+    {% if finalized %}
+      <a class="button primary" href="/runs/{{ run.run_id }}/export">Export {{ counts.accepted }} accepted images</a>
+      <form action="/runs/{{ run.run_id }}/unlock" method="post" class="inline">
+        <button class="button" type="submit" title="Back to review: change decisions, boxes and labels, then Finalize again">Unlock to edit</button>
+      </form>
+    {% else %}
+      {% if first_open %}<a class="button {{ 'primary' if counts.decided < counts.total }}" href="/runs/{{ run.run_id }}/samples/{{ first_open }}">Review images</a>{% endif %}
+      <form action="/runs/{{ run.run_id }}/finalize" method="post" class="inline" id="finalize-form">
+        <button class="button {{ 'primary' if counts.decided == counts.total }}" type="submit" id="finalize" {% if counts.decided < counts.total %}disabled{% endif %}
+                title="{{ 'Locks your decisions and opens the export' if counts.decided == counts.total else 'Decide on every image first' }}">Finalize</button>
+      </form>
+    {% endif %}
+  </div>
+</div>
+
+{% if error %}<div class="notice error">{{ error }}</div>{% endif %}
+{% if finalized %}<div class="notice">Finalized: your decisions are locked. The export holds the {{ counts.accepted }} accepted images and their boxes.
+  <strong>Unlock to edit</strong> reopens the review; export again after the next Finalize.</div>{% endif %}
+
+<section class="stats" id="counts" data-total="{{ counts.total }}">
+  <div class="stat"><span class="stat-value" id="decided">{{ counts.decided }} / {{ counts.total }}</span><span class="stat-label">decided</span></div>
+  <div class="stat strong"><span class="stat-value" id="accepted">{{ counts.accepted }}</span><span class="stat-label">accepted</span></div>
+  <div class="stat"><span class="stat-value" id="rejected">{{ counts.decided - counts.accepted }}</span><span class="stat-label">rejected</span></div>
+</section>
+
+{% if not finalized %}
+<p class="muted small">Accept an image if every labelled object's box fits it; reject it if a box is wrong or the image is no use for learning.
+  Open an image to drag a box for an object that has none, or to give any box a label of your own. You can change anything until you press Finalize.</p>
+{% endif %}
+
+<div class="gallery" data-run="{{ run.run_id }}" data-locked="{{ 1 if finalized else 0 }}">
+  {% for s in samples %}
+    {% set d = decisions[s.sample_id] %}
+    <div class="tile {{ 'open' if d.accepted is none else ('accepted' if d.accepted else 'rejected') }}" data-sample="{{ s.sample_id }}">
+      <a href="/runs/{{ run.run_id }}/samples/{{ s.sample_id }}">{{ figure(run.run_id, s, d.boxes(s)) }}</a>
+      <div class="tile-foot">
+        <span class="mono small">{{ s.sample_id }}</span>
+        {% if finalized %}{{ state(d) }}{% else %}
+        <span class="decide-pair">
+          <button type="button" class="pick accept" data-accepted="true" title="Accept" aria-pressed="{{ 'true' if d.accepted == true else 'false' }}">✓</button>
+          <button type="button" class="pick reject" data-accepted="false" title="Reject" aria-pressed="{{ 'true' if d.accepted == false else 'false' }}">✕</button>
+        </span>{% endif %}
+      </div>
+    </div>
+  {% endfor %}
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+  // Accept or reject straight from the grid; the counts and Finalize follow.
+  const gallery = document.querySelector(".gallery");
+  gallery.addEventListener("click", async (event) => {
+    const button = event.target.closest("button.pick");
+    if (!button) return;
+    const tile = button.closest(".tile");
+    const accepted = button.dataset.accepted === "true";
+    const response = await fetch(`/api/runs/${gallery.dataset.run}/samples/${tile.dataset.sample}/decision`, {
+      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ accepted }),
+    });
+    if (!response.ok) return alert((await response.json()).detail || "Couldn't save that.");
+    const counts = await response.json();
+    tile.className = `tile ${accepted ? "accepted" : "rejected"}`;
+    tile.querySelectorAll("button.pick").forEach((b) => b.setAttribute("aria-pressed", String(b === button)));
+    document.getElementById("decided").textContent = `${counts.decided} / ${counts.total}`;
+    document.getElementById("accepted").textContent = counts.accepted;
+    document.getElementById("rejected").textContent = counts.decided - counts.accepted;
+    const finalize = document.getElementById("finalize");
+    if (finalize) {
+      finalize.disabled = counts.decided < counts.total;
+      finalize.classList.toggle("primary", counts.decided === counts.total);
+    }
+  });
+  document.getElementById("finalize-form")?.addEventListener("submit", (event) => {
+    if (!confirm("Finalize? Your decisions will be locked and the export opens.")) event.preventDefault();
+  });
+</script>
+{% endblock %}
