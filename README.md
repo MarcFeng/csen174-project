@@ -1,6 +1,6 @@
 # Synthetic Data Workspace: Lab 8 MVP
 
-**Project description:** a browser app that generates labelled training images of tabletop objects for robot vision, focused on **edge cases** (clutter, occlusion, odd viewpoints, textures, harsh lighting, sensor noise). A human keeps only the images where every object is where its label says, and exports them as a training set.
+**Project description:** A browser app that generates labelled training images of tabletop objects for robot vision, focused on **edge cases** (clutter, occlusion, odd viewpoints, textures, harsh lighting, sensor noise). A human keeps only the images where every object is where its label says, and exports them as a training set.
 
 **What it does:**
 
@@ -24,7 +24,7 @@ python -m workspace                    # opens http://127.0.0.1:8000 in your bro
 - If port 8000 is busy, add `--port 8001`. Add `--no-browser` to skip opening a tab. Stop the app with Ctrl+C.
 - Run the tests with `python -m pytest -q` (71 tests, about 40 s). They use stand-in workers, so they need neither Blender nor a GPU; the one test that uses the real Blender and diffusion model is skipped without them.
 
-**No 3D software or GPU is needed to use the app:** `data/` already holds **three generated runs**, so you can review, label, finalize and export right away. Generating *new* images needs Blender and the diffusion model (see the last section).
+**No 3D software or GPU is needed to use the app:** `data/` already holds **three generated runs**, so you can review, label, finalize and export right away. Generating *new* images requires Blender and the diffusion model (see the last section).
 
 ## What to try
 
@@ -39,7 +39,7 @@ python -m workspace                    # opens http://127.0.0.1:8000 in your bro
    - to rename a label: edit it in the *Boxes and labels* list and press Enter (any text, e.g. "chipped red mug").
 4. Back on the run, once every image is decided, click **Finalize**, then **Export** to download the dataset. **Unlock to edit** reopens the run.
 5. On **Runs**, try **Rename**, **Duplicate** (a copy of the run's images, labels and decisions to edit separately), **Reuse settings** and **Delete**.
-6. **New run** shows the settings: name, images, objects per image, image size and the six sliders. **Generate** stays disabled until Blender and the diffusion model are set up.
+6. **New run** shows the settings: name, images, objects per image, image size, and the six sliders. **Generate** stays disabled until Blender and the diffusion model are set up.
 
 Your decisions are saved in `data/`. To start over with the untouched sample runs, unzip the project again.
 
