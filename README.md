@@ -1,4 +1,4 @@
-# Synthetic Data Workspace: Lab 8 MVP
+# Synthetic Data Workspace
 
 **Project description:** A browser app that generates labelled training images of tabletop objects for robot vision, focused on **edge cases** (clutter, occlusion, odd viewpoints, textures, harsh lighting, sensor noise). A human keeps only the images where every object is where its label says, and exports them as a training set.
 
@@ -14,7 +14,7 @@
 You need **Python 3.10 or newer**.
 
 ```bash
-cd lab8_mvp
+cd csen174-project
 python3 -m venv .venv
 source .venv/bin/activate
 python -m pip install -r requirements.txt
